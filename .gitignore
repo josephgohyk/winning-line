@@ -1,0 +1,33 @@
+# Real customer data must never be committed. Data files are blocked by default;
+# only the invented practice files are allowed.
+*.csv
+*.tsv
+*.xlsx
+*.xls
+*.eml
+*.jsonl
+*.zip
+!4 Practice data/chat_dump_old_system.csv
+!4 Practice data/new tool export.xlsx
+
+# Files the simulator writes into its work folder
+PRIVATE_customer_keys.json
+health.json
+results.json
+result.json
+pack.json
+report.html
+*.out
+truth_*.json
+
+# Secrets
+.env
+.env.*
+
+# Python and macOS
+__pycache__/
+*.pyc
+*.nbi
+*.nbc
+.venv/
+.DS_Store

@@ -1,0 +1,3 @@
+{"us":["OUT","agent"],"country_code":"62","utc_offset":9,
+"sources":[{"type":"table","files":"chat_dump_old_system.csv","time":["timestamp"],"person":"contact_phone","name":"contact_name","side":"direction","text":"body"},{"type":"table","files":"new tool export.xlsx","sheet":"messages new tool","time":["Date","Time"],"format":"%d.%m.%Y %H:%M","person":"Client tel","side":"From","text":"Message text"}],
+"results":[{"file":"new tool export.xlsx","sheet":"deals","person":"client tel","status":"status","won":["closed won","won"]}]}

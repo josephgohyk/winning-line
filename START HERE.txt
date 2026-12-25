@@ -1,0 +1,20 @@
+WINNING LINE - what is in this folder
+Packed on 25 December 2026. Status: working prototype, tested on invented data only.
+
+1 Sample report
+   Double-click a file to open it in your browser. This is what a customer would receive.
+
+2 Simulator
+   The product itself. It reads messy customer data, builds simulated customers,
+   finds hidden patterns, and gives the best opening, middle game and endgame.
+   How to use it: open Claude Code, add the folder "strategy-simulator" as a skill,
+   give Claude your data folder and say: "Run the strategy simulator on this."
+   You do not need to read the code. SKILL.md holds the instructions for Claude.
+
+4 Practice data
+   Messy files from an invented property agency, to try the simulator safely.
+
+RULES
+- Real customer data never goes into this folder.
+- Every result is an idea to test, not proof.
+- Emergencies, honest prices and the law always come before any strategy.
