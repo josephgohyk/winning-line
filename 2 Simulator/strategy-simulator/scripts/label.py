@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every different message is read once by an AI reader. This file prepares the reading lists and checks the answers.
 python3 label.py export WORK_DIR            -> us_1.tsv.., them_1.tsv..  (id <tab> text ; id <tab> our previous message <tab> customer text)
-python3 label.py check WORK_DIR             all answers present and valid?  us_*.out: id <tab> MOVE ; them_*.out: id <tab> REACTION <tab> mood(-1,0,1) <tab> level(0-4)
+python3 label.py check WORK_DIR             all answers present and valid?  us_*.out: id <tab> MOVE ; them_*.out: id <tab> REACTION <tab> mood(-1,0,1) <tab> level(0-4) <tab> details (open list, may be empty: who=parent;budget=low)
 python3 label.py agree A.out B.out          two readers, same list: how often do they agree
 """
 import collections, glob, hashlib, json, os, re, sys
@@ -28,6 +28,9 @@ def walk(C):
             m["prev"] = prev
             if m["who"] == "us": yield m, us_id(m["text"], name); prev = m["text"]
             else: yield m, them_id(prev, m["text"])
+def tags(s):
+    """open customer details: any key=value the reader finds worth noting"""
+    return {k.strip().lower().replace(" ", "_"): v.strip().lower().replace(" ", "_") for k, _, v in (x.partition("=") for x in s.split(";")) if k.strip() and v.strip()}
 def labels(w, pack):
     U, T, bad = {}, {}, []
     for f in sorted(glob.glob(f"{w}/*.out")):
@@ -35,8 +38,8 @@ def labels(w, pack):
             p = l.rstrip("\n").split("\t")
             if not l.strip(): continue
             try:
-                if os.path.basename(f).startswith("us_"): assert p[1] in pack["moves"]; U[p[0]] = p[1]
-                else: assert p[1] in pack["reactions"] and int(p[2]) in (-1, 0, 1) and 0 <= int(p[3]) <= 4; T[p[0]] = (p[1], int(p[2]), int(p[3]))
+                if os.path.basename(f).startswith("us_"): assert p[1].split(".")[0] in pack["moves"] and re.fullmatch(r"\w+(\.\w+)?", p[1]); U[p[0]] = p[1]      # open list: CALL.student is a finer version of CALL
+                else: assert p[1] in pack["reactions"] and int(p[2]) in (-1, 0, 1) and 0 <= int(p[3]) <= 4; T[p[0]] = (p[1], int(p[2]), int(p[3]), tags(p[4]) if len(p) > 4 else {})
             except (AssertionError, IndexError, ValueError): bad.append(f"{os.path.basename(f)}:{n} {l[:60]!r}")
     return U, T, bad
 if __name__ == "__main__":

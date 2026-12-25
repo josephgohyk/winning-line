@@ -28,7 +28,9 @@ def candidates(r, words):
     if m != "OTHER":
         yield ("move", f"{f}: {m}", f)
         if not r["fu"]: yield ("combination", f"{p}: {m} right after {r['react']}", p); yield ("sequence", f"{p}: {m} after our {r['prev']}", p)
+        if not r["fu"]: yield from (("persona", f"{p}: {m} for {a}", f"{p}|{a}") for a in r.get("atoms", ()))
     if not r["fu"]:
+        yield from (("who", f"customers with {a}", "all") for a in r.get("atoms", ()))
         w = next(n for a, b, n in WAITS if a <= r["wait"] < b) if r["tries"] or r["wait"] else None
         if w: yield ("timing", f"answered {w}", "all"); yield ("timing", f"{p}: answered {w}", p)
         yield ("timing", "sent at " + ("night (22-6)" if r["hour"] >= 22 or r["hour"] < 6 else "morning (6-12)" if r["hour"] < 12 else "afternoon (12-18)" if r["hour"] < 18 else "evening (18-22)"), "all"); yield ("timing", "sent at the weekend" if r["wday"] > 4 else "sent on a weekday", "all")
@@ -60,7 +62,7 @@ def find(R, pack, moves, reacts, min_cases=20, shuffles=40, fav=()):
             fam[n] = "rare"                                                      # too few cases to prove anything, enough for an idea
         k = (fam[n] == "word") and ix.tobytes()
         if k and k in same: same[k]["name"] = min(same[k]["name"], n, key=len); continue
-        x = e1 if fam[n] in ("word", "style") else e0; peer = peers[where[n]]; o = np.setdiff1d(np.where(peer)[0], ix); o = o if len(o) > 20 else np.where(~fu)[0]
+        x = e1 if fam[n] in ("word", "style") else e0; peer = peers[where[n]] if where[n] in peers else peers.setdefault(where[n], (lambda p, a: peers[p] & np.array([a in r["atoms"] for r in R]))(*where[n].split("|"))); o = np.setdiff1d(np.where(peer)[0], ix); o = o if len(o) > 20 else np.where(~fu)[0]
         def diff(x, i, j): (d1, s1), (d0, s0) = stat(x, i), stat(x, j); return d1 - d0, np.hypot(s1, s0)
         r = dict(name=n, family=fam[n], cases=len(set(case[ix])), raw=float(up[ix].mean() - up[o].mean()), ix=ix); r["all"] = diff(x, ix, o); r["A"] = diff(x, a, o[A[o]]); r["B"] = diff(x, b, o[~A[o]]); r["raw_z"] = diff(up, ix, o); T.append(r)
         if k: same[k] = r
@@ -91,25 +93,32 @@ def find(R, pack, moves, reacts, min_cases=20, shuffles=40, fav=()):
     for i, r in enumerate(T):
         d, s_ = r["all"]; out = dict(name=r["name"], family=r["family"], cases=r["cases"], effect=100 * d, low=100 * (d - 1.96 * s_), high=100 * (d + 1.96 * s_), half_a=100 * r["A"][0], half_b=100 * r["B"][0], raw=100 * r["raw"])
         if keep[i] or maybe[i]:
-            m = main.get(re.sub(r" (right after|after our) .*", "", r["name"])) if r["family"] in ("combination", "sequence") else None
+            m = main.get(re.sub(r" (right after|after our|for) .*", "", r["name"])) if r["family"] in ("combination", "sequence", "persona") else None
             if m and abs(d) < abs(m["all"][0]) + 1.64 * s_ and d * m["all"][0] > 0: out["echo_of"] = m["name"]
-            mv = re.sub(r"^[^:]*: | (right after|after our) .*", "", r["name"]) if r["family"] in ("move", "combination", "sequence") else ""
+            mv = re.sub(r"^[^:]*: | (right after|after our|for) .*", "", r["name"]) if r["family"] in ("move", "combination", "sequence", "persona") else ""
             (unsure if mv in fav else good if keep[i] else more).append(out)
         elif r["family"] in ("combination", "rare") and z(r["all"]) > 1.96 and za[i] > 0 and zb[i] > 0 and re.sub(r"^[^:]*: | right after .*", "", r["name"]) not in fav:   # rare, so not proven: worth a real test
             m = main.get(re.sub(r" right after .*", "", r["name"]))
             if not m or d > m["all"][0] + s_: ideas.append(out)
         elif r["family"] in ("move", "combination") and abs(z(r["raw_z"])) > 3 and abs(z(r["all"])) < 1.7: false.append(out)
     more.sort(key=lambda r: -abs(r["effect"])); good.sort(key=lambda r: -abs(r["effect"])); false.sort(key=lambda r: -abs(r["raw"]))
+    find.resid = e0
     return dict(tested=len(T), confirmed=good, likely=more, ideas=sorted(ideas, key=lambda r: -r["low"])[:8], cannot_judge=sorted(unsure, key=lambda r: -abs(r["effect"])), false_friends=false, luck_likely=float(np.mean(luck2)), luck_ideas=float(np.mean(luck3)), luck=float(np.mean(luck)), luck95=float(np.percentile(luck, 95)))
 
-def evidence(f, reacts):
-    """What the search may use: moves that help or hurt per phase, and special answers to one customer reaction."""
+def evidence(f, reacts, banned=()):
+    """What the search may use: moves that help or hurt per phase, and special answers to one customer reaction. Banned moves never help."""
     ev = dict(help=[{}, {}, {}, {}], hurt=[{}, {}, {}, {}], combo={})
     for level in ("confirmed", "likely", "ideas"):
         for r in f[level]:
-            g = re.match(r"(opening|middle game|endgame|follow-up): (\w+)(?: right after (\w+))?$", r["name"])
+            g = re.match(r"(opening|middle game|endgame|follow-up): ([\w.]+)(?: right after (\w+))?$", r["name"])
             if not g or r["family"] not in ("move", "combination", "rare"): continue
+            if r["effect"] > 0 and g[2] in banned: continue
             p = 3 if g[1] == "follow-up" else e.PH.index(g[1]); x = dict(level=level, effect=r["effect"], low=r["low"], high=r["high"], cases=r["cases"])
             if g[3] is None: ev["help" if r["effect"] > 0 else "hurt"][p][g[2]] = x
             elif r["effect"] > 0 and "echo_of" not in r and g[3] in reacts: ev["combo"].setdefault((p, g[3]), {})[g[2]] = x
+    ev["persona"], ev["persona_hurt"] = {}, {}
+    for level in ("confirmed", "likely"):
+        for r in f[level]:
+            g = re.match(r"(opening|middle game|endgame): ([\w.]+) for (.+)$", r["name"])
+            if g and r["family"] == "persona" and not (r["effect"] > 0 and g[2] in banned): ev["persona" if r["effect"] > 0 else "persona_hurt"].setdefault((e.PH.index(g[1]), g[3]), {})[g[2]] = dict(level=level, effect=r["effect"], low=r["low"], high=r["high"], cases=r["cases"], echo="echo_of" in r)
     return ev

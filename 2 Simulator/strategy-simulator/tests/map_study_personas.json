@@ -1,0 +1,45 @@
+{
+ "us": [
+  "Global Steps Office",
+  "office@globalsteps.example"
+ ],
+ "country_code": "62",
+ "utc_offset": 9,
+ "sources": [
+  {
+   "type": "whatsapp",
+   "files": "whatsapp exports/*.txt",
+   "date_order": "dmy"
+  },
+  {
+   "type": "email",
+   "files": "mail/*.eml",
+   "person_header": "X-Phone"
+  }
+ ],
+ "results": [
+  {
+   "file": "enrolled students FINAL v2.csv",
+   "person": "Phone no.",
+   "status": "Deposit?",
+   "won": [
+    "yes",
+    "paid",
+    "y"
+   ]
+  }
+ ],
+ "customers": [
+  {
+   "file": "customer list.csv",
+   "person": "Mobile",
+   "traits": {
+    "who": "Who is asking",
+    "budget": "Budget",
+    "source": "Lead source",
+    "city": "City",
+    "device": "Device"
+   }
+  }
+ ]
+}

@@ -1,15 +1,24 @@
-WINNING LINE - what is in this folder
-Packed on 25 December 2026. Status: working prototype, tested on invented data only.
+WINNING LINE, version 2.1
+Status: working prototype, tested on invented businesses only.
+
+WHAT IT IS FOR
+   It turns a business's messy customer chats into one sales idea worth testing,
+   and says so when the data shows nothing.
 
 1 Sample report
    Double-click a file to open it in your browser. This is what a customer would receive.
+   All businesses in it are invented.
 
 2 Simulator
-   The product itself. It reads messy customer data, builds simulated customers,
-   finds hidden patterns, and gives the best opening, middle game and endgame.
-   How to use it: open Claude Code, add the folder "strategy-simulator" as a skill,
+   The product itself. Open Claude Code, add the folder "strategy-simulator" as a skill,
    give Claude your data folder and say: "Run the strategy simulator on this."
    You do not need to read the code. SKILL.md holds the instructions for Claude.
+   It asks for your goal first and does not run without it. Have these answers ready:
+     - What result do you want more of?
+     - How do we know it happened (which list, system or message)?
+     - Which steps come before it, strongest first?
+     - By when, and for which customers?
+     - What must never be said or done to get there?
 
 4 Practice data
    Messy files from an invented property agency, to try the simulator safely.

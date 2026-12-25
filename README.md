@@ -1,30 +1,56 @@
 # Winning Line
 
-Messy customer chats in, a tested sales strategy out.
+**Turns a business's messy customer chats into one sales idea worth testing, and says so when the data shows nothing.**
 
-Winning Line reads a business's customer messages (chat exports, e-mails, spreadsheets), builds simulated customers from them, plays thousands of strategies against those customers, and reports the best opening, middle game and endgame. It also names the first real test to run, because old data alone cannot prove cause.
+![Sample report for an invented study abroad agency](docs/images/sample-report.png)
 
-**Status:** working prototype, tested on invented data only.
+## The problem
+
+Small sales teams answer hundreds of customers by chat, but nobody knows which answers win. Looking at the winners is misleading: a discount can look brilliant only because staff offer it to people who were going to buy anyway.
+
+## What it does
+
+1. **Reads** messy exports (WhatsApp, e-mail, CSV, Excel) and matches every message and sale to a customer.
+2. **Asks for the goal** and what must never be done, and refuses to run without an answer.
+3. **Labels** what each side is doing in each message. Claude does this step.
+4. **Builds simulated customers** from half of the real ones, and checks them against the other half.
+5. **Plays thousands of strategies** against them, and finds groups of customers who need their own approach.
+6. **Writes a one-page report**: the best opening, middle game and endgame, what only looks good, and the first real test to run.
+
+It works for any business where customers talk with a team and then buy or leave: study agencies, property, cars, travel, repairs.
 
 ## See it
 
-Download a file from [`1 Sample report`](1%20Sample%20report) and open it in a browser. This is what a customer would receive. Both businesses are invented.
+Download [`Study agency with personas (invented).html`](1%20Sample%20report) and open it in a browser. The other two samples were made with version 1.
 
-## What is here
+## Does it work?
 
-| Folder | Contents |
+The exam invents businesses where the right answer is known, then scores the tool. In many of them **no strategy works**, and the right answer is "no winner".
+
+**Version 2.1 on new businesses, not used to design the fixes** (25 December 2026):
+
+| Invented business | What it said |
 |---|---|
-| `1 Sample report` | Two example reports |
-| `2 Simulator/strategy-simulator` | The product: a Claude Code skill (`SKILL.md`) with Python scripts and tests |
-| `4 Practice data` | Messy files from an invented property agency |
+| Nothing works | "No winner" in 23 of 24 |
+| Nothing works, but a busy season, a star seller or staff instinct makes a move look good | "No winner" in 24 of 24 |
+| A strategy works | Found one in 8 of 8. Followed to the letter, sales rose from about 10% to between 14% and 19% |
+| A strategy works, and customers differ | Found one in 2 of 3 |
 
-## How it works
+These are invented businesses, so they show the method works as designed. They do not show it raises sales in a real one.
 
-1. **Read** messy files and match every message to a customer.
-2. **Label** what each side is doing in each message. Claude does this step.
-3. **Learn** customers from one half of the data and judge on the other half.
-4. **Test** hundreds of patterns, and flag moves that only look good because staff save them for keen customers.
-5. **Play** thousands of strategies and write the report.
+## What I learned building it
+
+- **Winning was the easy part. Saying "nothing works" was hard.** Early versions named a winner in businesses where none existed. A winner now needs at least one pattern found in one half of the customers and confirmed in the other.
+- **The dangerous bugs were in the import, not in the maths.** A space in a phone number was enough to lose a sale. Each real-life problem found this way now has a test in [`test_real_life.py`](2%20Simulator/strategy-simulator/tests/test_real_life.py).
+- **Test on worlds that break your own assumptions.** The first exam shared its assumptions with the engine, so I added seasons, star sellers and staff instinct.
+
+## Known limits
+
+- **Not yet proven on a real business.** The next step is a fair test: the new reply for every second customer.
+- **It still names a false winner sometimes:** 1 in 48 of the new "nothing works" businesses.
+- **It cannot see what nobody wrote down.** When buyers never say "ready" or "paid" in chat, its claimed gains are far too high.
+- **It needs data:** at least 400 customers and 40 sales, and it is cautious below about 1,000 customers.
+- It cannot judge something the team never tried, and it cannot prove cause.
 
 ## Run it
 
@@ -32,33 +58,21 @@ Download a file from [`1 Sample report`](1%20Sample%20report) and open it in a b
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python "2 Simulator/strategy-simulator/tests/test_quick.py"
+.venv/bin/python "2 Simulator/strategy-simulator/tests/test_real_life.py"
 ```
 
 To use it, add `2 Simulator/strategy-simulator` to Claude Code as a skill, give Claude a data folder and say: "Run the strategy simulator on this."
 
-## Test results (25 December 2026)
+To rerun one exam (a few minutes): `.venv/bin/python -W ignore "2 Simulator/strategy-simulator/tests/validate.py" null_star 501`
 
-`validate.py` builds invented businesses with known answers and scores the tool against them. Each world has 1,800 customers.
+| Folder | Contents |
+|---|---|
+| `1 Sample report` | What a business receives. All invented |
+| `2 Simulator/strategy-simulator` | The engine: instructions for Claude (`SKILL.md`), Python scripts and tests |
+| `4 Practice data` | Messy files from an invented property agency |
 
-| World | Seeds | Result |
-|---|---|---|
-| Study agency | 1 to 3 | Found a better strategy in 3 of 3 |
-| Property agency | 1 to 3 | Found a better strategy in 3 of 3 |
-| "Null" (no strategy works) | 1 to 6 | Correctly named no winner in 5 of 6 |
+**Built with** Python, NumPy, scikit-learn, Numba and Claude Code.
 
-Across these 12 runs, 0 of 54 patterns marked "Sure" were wrong, and 19 of 80 marked "Likely" were wrong.
+## Privacy
 
-## Known limits
-
-- **False winner:** null seed 1 named a winner when none existed. `SKILL.md` says this must never happen. Reproduce it with `python3 -W ignore tests/validate.py null 1` from the simulator folder.
-- Not yet tested on a real business.
-- It cannot judge something the team never tried, and it cannot prove cause.
-
-## Continue building with Claude
-
-1. Clone this repo and open the folder in Claude Code.
-2. Ask Claude to read this README and `2 Simulator/strategy-simulator/SKILL.md`.
-3. Start with the false winner above.
-4. After any change to `engine.py` or `patterns.py`, run three seeds of each world.
-
-Never put real customer data in this folder. `.gitignore` blocks common data files, but check `git status` before each commit.
+Everything in this repository is invented. The analysis uses a code for each customer, and the report holds totals only. Claude does read the message texts, which can contain names, so get permission before using real chats. Never put real customer data in this folder.

@@ -55,6 +55,22 @@ B = {
   worry="WORRY_PRICE", worry2="WORRY_AREA", trap="VIP", follow=("CHECK_IN", "SEND_ONE"),
   up={1: dict(ASK_LIFE=.8, OFFER_VIEWING=-.7, SEND_MANY=-.3), 2: dict(SEND_ONE=.8, SEND_MANY=-.6, FINANCE_HELP=-.1), 3: dict(PARTNER_VISIT=1.0, PRESSURE=-.9)}, key=("FINANCE_HELP", 1.4), rep=dict(PRESSURE=-.5), fup=dict(SEND_ONE=.9))}
 
+# harder worlds for version 2: who the customer is changes what works, and one move hides a good and a bad version
+WHO = dict(who=(["self", "parent", "partner"], [.5, .3, .2]), budget=(["low", "middle", "high"], [.35, .4, .25]), source=(["ad", "friend", "web"], [.5, .2, .3]), city=(["north", "south", "east", "west"], [.25] * 4), device=(["phone", "computer"], [.7, .3]))
+RICH = {"study": dict(split=("ASK_GOAL", dict(job=.5, hobby=-.6)), own=[("who=parent", 1, "ASK_GOAL", -1.0), ("who=parent", 1, "VISA_INFO", 1.5), ("budget=low", 2, "FEE", 1.4), ("source=friend", 1, "STUDENT_CALL", 1.4)]),
+        "property": dict(split=("ASK_LIFE", dict(family=.5, commute=-.6)), own=[("who=partner", 1, "ASK_LIFE", -1.0), ("who=partner", 1, "AREA_INFO", 1.5), ("budget=low", 2, "SEND_ONE", -.9), ("budget=low", 2, "ASK_BUDGET", 1.4), ("source=friend", 1, "FINANCE_HELP", 1.4)])}
+VARIANT = {"ASK_GOAL.job": ["What job do you hope to have after your studies?", "Which career would make you happy in ten years?", "What kind of work do you want to do later?"], "ASK_GOAL.hobby": ["What do you enjoy doing in your free time?", "Do you have any hobbies?", "What are you interested in outside school?"],
+           "ASK_LIFE.family": ["Who will live with you, and what do they need most?", "What does your family miss in the home you have now?", "Tell me who the new home is for."], "ASK_LIFE.commute": ["Where do you work, and how long is your commute?", "How do you travel to work now?", "Which station do you use every day?"]}
+def rich(name):
+    b = dict(B[name]); m, v = RICH[name]["split"]; mv = {}
+    for k, t in b["moves"].items(): mv.update({f"{k}.{x}": VARIANT[f"{k}.{x}"] for x in v} if k == m else {k: t})
+    return {**b, "moves": mv, "up": {L: {**{k: x for k, x in u.items() if k != m}, **({f"{m}.{x}": u[m] + d for x, d in v.items()} if m in u else {})} for L, u in b["up"].items()}, "own": RICH[name]["own"]}
+# Real-life complications the engine is not told about. Two ordinary moves (SIDE) look good for a reason that has nothing to do with them:
+#   season: demand rises over the months while the team also starts using them more
+#   star:   one seller wins more by talent and happens to like them
+#   sense:  staff feel that a customer is warm today and then use them
+STRESS = ""
+SIDE = ("ASK_GRADES", "STUDENT_CALL", "ASK_BUDGET", "AREA_INFO")
 def simulate(b, n, rnd, policy=None, null=False):
     mv = list(b["moves"]); cases = []; t0 = datetime(2026, 3, 1, 8)
     w = {1: {m: 1 for m in mv}, 2: {m: 1 for m in mv}, 3: {m: 1 for m in mv}}
@@ -62,33 +78,38 @@ def simulate(b, n, rnd, policy=None, null=False):
     for m in b["up"][1]: w[1][m] = 2.2
     for m in b["up"][3]: w[3][m] = 1.6
     for i in range(n):
-        ty = rnd.choices([2, 1, 0], [.17, .38, .45])[0]; sh = (-.9, 0, 1.0)[ty]; L, r = 1, "ASKS_INFO"; t = t0 + timedelta(hours=rnd.random() * 24 * 180); ev = [(t, "them", r)]; fu = 0; won = False
+        who = {k: rnd.choices(*x)[0] for k, x in WHO.items()} if "own" in b else {}; tags = {f"{k}={x}" for k, x in who.items()}; ty = rnd.choices([2, 1, 0], [.17, .38, .45])[0]; sh = (-.9, 0, 1.0)[ty]; L, r = 1, "ASKS_INFO"; t = t0 + timedelta(hours=rnd.random() * 24 * 180); ev = [(t, "them", r)]; fu = 0; won = False; star = STRESS == "star" and rnd.random() < .4
         for k in range(25):
             wait = min(140, math.exp(rnd.gauss(1.0, 1.5))) if not fu else rnd.uniform(48, 120)
             ww = dict(w[L]); ww[b["trap"]] *= (.3, 1, 5)[ty]                       # trap: staff give it to customers who are keen anyway
+            month = min(1, (t - t0).total_seconds() / 86400 / 180); warm = rnd.gauss(0, 1) if STRESS == "sense" else 0
+            extra = {"season": 1.2 * (month - .5), "star": .6 * star, "sense": .6 * warm}.get(STRESS, 0); push = {"season": 6 ** (2 * month - 1), "star": 3 if star else 1, "sense": math.exp(.8 * warm)}.get(STRESS, 1)
+            for q in SIDE:
+                if q in ww: ww[q] *= push
             if L < 3 : [ww.__setitem__(m, .25) for m in b["up"][3] if b["up"][3][m] > .5]
             if r == b["worry"]: ww[b["key"][0]] *= 1.5
             m = rnd.choices(b["follow"], [.65, .35])[0] if fu else rnd.choices(list(ww), list(ww.values()))[0]
-            if policy: m = policy(L, r, fu) or m
+            if policy: m = (policy(L, r, fu, tags) if "own" in b else policy(L, r, fu)) or m
             t += timedelta(hours=wait); ev.append((t, "us", m))
-            p = sg(.75 + sh * .8 + (0 if null else b["rep"].get(m, 0)) + ((0 if null else b["fup"].get(m, 0)) - 1.3 if fu else 0) - (.9 if wait > 24 and not fu else 0) + .25 * (L - 1))
+            p = sg(.75 + sh * .8 + (0 if null else b["rep"].get(m, 0)) + ((0 if null else b["fup"].get(m, 0)) - 1.3 if fu else 0) - (.9 if wait > 24 and not fu else 0) + .25 * (L - 1) + .5 * extra)
             if rnd.random() > p:
                 if fu >= 2 or rnd.random() > .4: break
                 fu += 1; continue
             fu = 0; t += timedelta(hours=min(60, math.exp(rnd.gauss(.8 - .5 * ty, 1.2))))
-            u = {1: -.4, 2: -1.7, 3: -1.7}[L] + sh * .7 + (0 if null else b["up"][L].get(m, 0))
+            u = {1: -.4, 2: -1.7, 3: -1.7}[L] + sh * .7 + extra + (0 if null else b["up"][L].get(m, 0))
             if not null and L == 2 and m == b["key"][0] and r == b["worry"]: u += b["key"][1]    # the hidden combination
+            if not null: u += sum(x for a, l, q, x in b.get("own", ()) if l == L and a in tags and m.split(".")[0] == q)
             if rnd.random() < sg(u):
                 L += 1
                 if L == 4: ev.append((t, "them", "PAID")); won = True; break
                 r = {2: "GIVES_INFO", 3: "READY"}[L]
             else: r = rnd.choices(["GIVES_INFO", "ASKS_PRICE", b["worry"], b["worry2"], "AGREES", "STALLS", "THANKS"] if L > 1 else ["ASKS_INFO", "ASKS_PRICE", "THANKS", "STALLS", b["worry2"]], [1.2, 1, 1.5, .9, (.4, .8, 1.6)[ty], .8, .5] if L > 1 else [2, 1.2, 1, .8, .4])[0]
             ev.append((t, "them", r))
-        cases.append(dict(i=i, name=f"{rnd.choice(FIRST)} {rnd.choice(LAST)}", phone=f"+62800{1000000 + i * 37 % 8999999:07d}", ev=ev, won=won, type=ty))
+        cases.append(dict(i=i, name=f"{rnd.choice(FIRST)} {rnd.choice(LAST)}", phone=f"+62800{1000000 + i * 37 % 8999999:07d}", ev=ev, won=won, type=ty, who=who))
     return cases
 
-def write(name, out, n, seed):
-    rnd = random.Random(seed); b = B[name]; cs = simulate(b, n, rnd); os.makedirs(out, exist_ok=True)
+def write(name, out, n, seed, rich_world=False):
+    rnd = random.Random(seed); b = rich(name) if rich_world else B[name]; cs = simulate(b, n, rnd); os.makedirs(out, exist_ok=True)
     say = lambda who, c, x: (rnd.choice(["", "", f"Hi {x['name'].split()[0]}, ", f"{x['name'].split()[0]}, "]) if who == "us" else "") + rnd.choice((b["moves"] if who == "us" else b["reacts"])[c])
     def phone(p): return rnd.choice([p, p.replace("+62", "0"), p[:3] + " " + p[3:6] + "-" + p[6:10] + "-" + p[10:], p[1:]])
     if name == "study":
@@ -124,6 +145,10 @@ def write(name, out, n, seed):
             if x["won"]: d.append([phone(x["phone"]), rnd.choice(["Closed won", "won"]), 3000])
             elif rnd.random() < .1: d.append([phone(x["phone"]), "lost", None])
         wb.save(f"{out}/new tool export.xlsx")
+    if rich_world:                                                              # a separate customer list, with the usual gaps and mixed spelling
+        with open(f"{out}/customer list.csv", "w", newline="") as f:
+            w = csv.writer(f); w.writerow(["Mobile", "Who is asking", "Budget", "Lead source", "City", "Device"])
+            for x in rnd.sample(cs, len(cs)): w.writerow([phone(x["phone"])] + [("" if rnd.random() < .05 else z.upper() if rnd.random() < .1 else z.capitalize() if rnd.random() < .2 else z) for z in x["who"].values()])
     truth = dict(customers=n, wins=sum(x["won"] for x in cs), turns=sum(len(x["ev"]) for x in cs), up=b["up"], hidden=dict(move=b["key"][0], after=b["worry"], effect=b["key"][1]), trap=b["trap"], follow_up=b["fup"], text={**{t: m for m, v in b["moves"].items() for t in v}, **{t: m for m, v in b["reacts"].items() for t in v}}, moves=list(b["moves"]), reacts=list(b["reacts"]))
     json.dump(truth, open(os.path.join(os.path.dirname(os.path.abspath(out)), f"truth_{name}.json"), "w"), indent=1); return truth
 if __name__ == "__main__":
