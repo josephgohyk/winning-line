@@ -74,6 +74,24 @@ To rerun one exam (a few minutes): `.venv/bin/python -W ignore "2 Simulator/stra
 | `4 Practice data` | Messy files from an invented property agency |
 | `docs` | The web page with the sample report |
 
+### Reading the code
+
+All in [`scripts`](2%20Simulator/strategy-simulator/scripts), in the order it runs:
+
+| File | What it does |
+|---|---|
+| `ingest.py` | Messy files in, one clean message list out |
+| `label.py` | Prepares the messages for Claude to label, and checks the answers |
+| `prepare.py` | Turns labelled chats into one row per message sent |
+| `customers.py` | Learns the simulated customers, including how keen each one secretly was |
+| `games.py` | The fast loops in which simulated customers react to a strategy |
+| `patterns.py` | Finds hidden patterns in one half of the customers and confirms them in the other |
+| `strategies.py` | The reality check, and the search for the best strategy |
+| `groups.py` | Finds customers who need their own approach |
+| `report.py` | Writes the report |
+
+`run.py` puts the steps together. A good place to start is `strategies.py`.
+
 **Built with** Python, NumPy, scikit-learn, Numba and Claude Code.
 
 ## Privacy
