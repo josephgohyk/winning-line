@@ -2,7 +2,9 @@
 
 **Turns a business's messy customer chats into one sales idea worth testing, and says so when the data shows nothing.**
 
-![Sample report for an invented study abroad agency](docs/images/sample-report.png)
+**[Open the sample report](https://josephgohyk.github.io/winning-line/)** (nothing to download)
+
+[![Sample report for an invented study abroad agency](docs/images/sample-report.png)](https://josephgohyk.github.io/winning-line/)
 
 ## The problem
 
@@ -21,7 +23,7 @@ It works for any business where customers talk with a team and then buy or leave
 
 ## See it
 
-Download [`Study agency with personas (invented).html`](1%20Sample%20report) and open it in a browser. The other two samples were made with version 1.
+[Open the sample report](https://josephgohyk.github.io/winning-line/) in your browser. The same file is in [`1 Sample report`](1%20Sample%20report), with two older samples made with version 1.
 
 ## Does it work?
 
@@ -70,6 +72,7 @@ To rerun one exam (a few minutes): `.venv/bin/python -W ignore "2 Simulator/stra
 | `1 Sample report` | What a business receives. All invented |
 | `2 Simulator/strategy-simulator` | The engine: instructions for Claude (`SKILL.md`), Python scripts and tests |
 | `4 Practice data` | Messy files from an invented property agency |
+| `docs` | The web page with the sample report |
 
 **Built with** Python, NumPy, scikit-learn, Numba and Claude Code.
 
